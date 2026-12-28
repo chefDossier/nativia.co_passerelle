@@ -425,7 +425,7 @@ Preview, Java 11 and newer, on [Maven Central](https://central.sonatype.com/arti
 | Package | Role |
 | --- | --- |
 | [`packages/core`](packages/core) | Domain, ports and the engine. No I/O of its own |
-| [`packages/connectors`](packages/connectors) | MTN MoMo, Orange Money, Wave, M-Pesa, Flutterwave and Paystack adapters |
+| [`packages/connectors`](packages/connectors) | MTN MoMo, Orange Money, Wave, M-Pesa, Flutterwave, Paystack and Notch Pay adapters |
 | [`packages/simulator`](packages/simulator) | Offline operators, scenarios, test helpers |
 | [`packages/server`](packages/server) | HTTP API and signed webhook delivery |
 | [`packages/client`](packages/client) | JavaScript client, generated from the OpenAPI contract |
@@ -451,7 +451,7 @@ Why it is split this way: [ARCHITECTURE.md](ARCHITECTURE.md) and the decision re
 - [x] Collections for MTN MoMo, Orange Money, Wave and M-Pesa (experimental)
 - [x] Flutterwave mobile money, the first aggregator connector (experimental)
 - [x] Paystack mobile money in Ghana and Kenya (experimental)
-- [x] Notch Pay connector (mobile money)
+- [x] Notch Pay mobile money in Cameroon (experimental)
 - [ ] Campay connector (mobile money)
 - [x] Redirect flows (`next_action`) with a simulated customer page
 - [x] Design system: tokens, Web Components, dashboard and website

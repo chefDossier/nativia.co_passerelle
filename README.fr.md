@@ -303,7 +303,7 @@ La documentation de référence complète (en anglais) se trouve dans le [README
 - [x] Encaissement MTN MoMo, Orange Money, Wave et M-Pesa (expérimental)
 - [x] Mobile money via Flutterwave, premier connecteur agrégateur (expérimental)
 - [x] Mobile money via Paystack au Ghana et au Kenya (expérimental)
-- [x] Connecteur Notch Pay (mobile money)
+- [x] Mobile money via Notch Pay au Cameroun (expérimental)
 - [ ] Connecteur Campay (mobile money)
 - [x] Parcours avec redirection (`next_action`) et page client simulée
 - [x] Design system : tokens, Web Components, tableau de bord et site web
