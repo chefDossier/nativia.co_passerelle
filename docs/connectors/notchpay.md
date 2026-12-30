@@ -38,7 +38,7 @@ Notch Pay finds a payment only by its own reference: by ours, `GET` and `POST /p
 
 - An error on the first call (create), a timeout or a lost answer included, is a plain failure: the customer has not been prompted yet. A payment Notch Pay may have created stays unpaid.
 - A `409` on the first call means Notch Pay already holds a payment with our reference. It may have been processed, so the connector never sends the prompt after it, and reports it as possibly received. The engine never retries a payment, so this only happens if two servers sent the same id.
-- After the first call, the connector knows Notch Pay's reference. A timeout or a `5xx` on the second call (process) may come after the prompt, and a `403` is what Notch Pay answers to a payment already being processed: the payment stays `pending` under that reference and the status lookup decides. A payment that was never processed ends `expired` at Notch Pay, a failure. A `429` or another `4xx` was not processed.
+- After the first call, the connector knows Notch Pay's reference. A timeout or a `5xx` on the second call (process) may come after the prompt: the payment stays `pending` under that reference and the status lookup decides. A `403` has two meanings: Notch Pay answers it to a payment already being processed, and its [error reference](https://developer.notchpay.co/api-reference/errors) gives it to a key without the needed permission. The connector then reads the payment once: still `pending` means nothing was processed, and the `403` is reported as an error like another `4xx`, so the merchant sees why; any other status, or a lookup that fails, keeps the payment `pending`. A `429` or another `4xx` was not processed.
 - A lookup error, a `404` included, is logged and asked again at the next check; it never becomes a failure.
 - The connector does not set `idempotentInitiate`: the `409` refuses a second payment, not a second prompt, and Passerelle never retries a payment on its own.
 
@@ -93,6 +93,7 @@ The same run showed that:
 
 - only Notch Pay's reference (`trx.…`) works for processing and reading; ours comes back unchanged as `trxref` and `merchant_reference`, and the list neither shows nor searches it;
 - processing answers `202` with `processing`, and a second processing of the same payment `403`;
+- while the prompt is out, reading the payment gives `processing` (from the first or second second, on MTN and Orange, in the four outcomes tried: insufficient funds, other failure, timeout, canceled), then the final status after 6 to 8 seconds; a payment that was never processed reads `pending`. The check after a `403` relies on this difference;
 - a phone written `237...`, without `+`, works too; the connector sends what the merchant sent.
 
 ## Known limits

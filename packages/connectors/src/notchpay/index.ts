@@ -156,10 +156,10 @@ export class NotchPayConnector implements Connector {
 
   /**
    * Step 2: sends the prompt to the customer's phone, by Notch Pay's reference. When its answer is
-   * lost (a timeout, a 5xx) or refused with a 403, which Notch Pay gives to a payment already being
-   * processed, the payment exists under a reference we know: it stays pending and the status lookup
-   * decides. A payment that was never processed ends `expired`, a failure, at Notch Pay. A 429 or
-   * another 4xx means it was not processed.
+   * lost (a timeout, a 5xx), the payment exists under a reference we know: it stays pending and the
+   * status lookup decides. A 403 has two meanings: a payment already being processed, or a key
+   * without the needed permission (Notch Pay's error reference). One lookup tells them apart (see
+   * `afterForbidden`). A 429 or another 4xx means it was not processed.
    */
   private async process(request: ConnectorRequest, theirs: string): Promise<ConnectorResult> {
     let res: Response;
@@ -172,11 +172,33 @@ export class NotchPayConnector implements Connector {
     } catch {
       return { operatorReference: theirs, status: 'pending' };
     }
-    if (res.status >= 500 || res.status === 403) return { operatorReference: theirs, status: 'pending' };
+    if (res.status >= 500) return { operatorReference: theirs, status: 'pending' };
+    if (res.status === 403) return this.afterForbidden(theirs, res);
     if (!res.ok) throw await unexpected('Notch Pay', res, 'process');
     // Accepted: the prompt is on its way. An unreadable body changes nothing, the status lookup decides.
     const tx = txOf((await res.json().catch(() => null)) as NpEnvelope | null);
     if (tx?.status && this.isFailed(tx.status)) return this.failed(theirs, tx);
+    return { operatorReference: theirs, status: 'pending' };
+  }
+
+  /**
+   * A 403 on process: reads the payment once. Still `pending` means nothing was processed, most likely
+   * a key without the permission, so it is reported like any other 4xx and the merchant sees why.
+   * Any other status (`processing` in test mode while the prompt is out), or a lookup that fails,
+   * keeps the payment pending and the status lookup decides.
+   */
+  private async afterForbidden(theirs: string, forbidden: Response): Promise<ConnectorResult> {
+    let status: string | undefined;
+    try {
+      const res = await send(this.http, `${this.baseUrl}/payments/${encodeURIComponent(theirs)}`, {
+        method: 'GET',
+        headers: this.headers(),
+      });
+      if (res.ok) status = txOf((await res.json().catch(() => null)) as NpEnvelope | null)?.status;
+    } catch {
+      // The lookup failed: nothing tells the two meanings apart, so the payment stays pending.
+    }
+    if (status === 'pending') throw await unexpected('Notch Pay', forbidden, 'process');
     return { operatorReference: theirs, status: 'pending' };
   }
 

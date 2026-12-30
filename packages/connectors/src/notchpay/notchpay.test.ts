@@ -188,9 +188,29 @@ describe('Notch Pay connector (aggregator, mobile money)', () => {
     assert.deepEqual(await c.initiate(req()), { operatorReference: 'trx.abc', status: 'pending' }, 'a timeout on process: the lookup decides');
     processAnswer = () => new Response('busy', { status: 502 });
     assert.deepEqual(await c.initiate(req()), { operatorReference: 'trx.abc', status: 'pending' }, 'a 5xx on process: the lookup decides');
-    processAnswer = () => Response.json({ code: 403, message: 'You are not authorized to perform this action' }, { status: 403 });
-    assert.deepEqual(await c.initiate(req()), { operatorReference: 'trx.abc', status: 'pending' }, 'a 403: already being processed');
     assert.deepEqual(await c.getStatus(req(), 'trx.abc'), { operatorReference: 'trx.abc', status: 'pending' });
+  });
+
+  it('after a 403 on process, reads the payment once to tell a payment already processing from a key without permission', async () => {
+    const forbidden = () => Response.json({ code: 403, message: 'You are not authorized to perform this action' }, { status: 403 });
+    let lookup: () => Response = () => retrieved({ status: 'processing' });
+    const { fn, calls } = mockFetch({ 'POST /payments': () => created(), 'POST /payments/': forbidden, 'GET /payments/': () => lookup() });
+    const c = new NotchPayConnector({ ...config, operator: 'mtn_momo', fetch: fn });
+
+    assert.deepEqual(await c.initiate(req()), { operatorReference: 'trx.abc', status: 'pending' }, 'processing: already on its way');
+    assert.equal(calls.filter((call) => call.init.method === 'GET').length, 1, 'one lookup, no more');
+
+    lookup = () => retrieved({ status: 'pending' });
+    await assert.rejects(c.initiate(req()), (e: ConnectorError) => !e.retryable && !e.maybeReceived && /403/.test(e.message), 'still pending: nothing was processed');
+
+    lookup = () => retrieved({ status: 'complete' });
+    assert.deepEqual(await c.initiate(req()), { operatorReference: 'trx.abc', status: 'pending' }, 'another status: the lookup decides later');
+
+    lookup = () => new Response('busy', { status: 503 });
+    assert.deepEqual(await c.initiate(req()), { operatorReference: 'trx.abc', status: 'pending' }, 'a failed lookup: keep pending');
+
+    lookup = timeout;
+    assert.deepEqual(await c.initiate(req()), { operatorReference: 'trx.abc', status: 'pending' }, 'a lost lookup: keep pending');
   });
 
   it('never treats an error on create as a lost answer, except the 409, and never processes after it', async () => {
